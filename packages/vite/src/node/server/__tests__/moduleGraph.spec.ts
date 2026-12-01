@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { describe, expect, it, onTestFinished } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import type { Plugin } from '../../plugin'
 import { createServer } from '../index'
 import type { ModuleNode } from '../mixedModuleGraph'
@@ -130,13 +130,15 @@ describe('moduleGraph', () => {
         fs.rmSync(root, { recursive: true, force: true })
       })
       const deleteFile = async () => {
-        const deleted = new Promise<void>((resolve) => {
-          server.watcher.once('unlink', () => setTimeout(resolve))
-        })
+        // The unlink handler awaits the plugins' watchChange hooks before it
+        // calls onFileDelete, so wait for that call rather than a fixed delay.
+        const onFileDelete = vi.spyOn(
+          server.environments.ssr.moduleGraph,
+          'onFileDelete',
+        )
         fs.rmSync(file)
         server.watcher.emit('unlink', file)
-        await deleted
-        await new Promise((resolve) => setTimeout(resolve, 50))
+        await vi.waitFor(() => expect(onFileDelete).toHaveBeenCalled())
       }
       return { file, environment: server.environments.ssr, deleteFile }
     }
