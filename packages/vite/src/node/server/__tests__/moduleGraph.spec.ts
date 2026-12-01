@@ -136,7 +136,6 @@ describe('moduleGraph', () => {
         fs.rmSync(file)
         server.watcher.emit('unlink', file)
         await deleted
-        // wait for the watcher handler to reach the module graph
         await new Promise((resolve) => setTimeout(resolve, 50))
       }
       return { file, environment: server.environments.ssr, deleteFile }
